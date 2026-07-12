@@ -3,206 +3,365 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PowerCheckNG - Live Power Tracker</title>
+  <title>PowerCheckNG - Southwest Grid Intelligence</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
- .gradient-bg { background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%); }
- .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(148, 163, 184, 0.1); }
-    #map { height: 300px; border-radius: 12px; }
- .pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity:.5; } }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+   .chat-bubble { animation: slideUp 0.2s ease-out; }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+   .pulse-dot { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+   .status-on { background: linear-gradient(135deg, #10b981, #059669); }
+   .status-off { background: linear-gradient(135deg, #ef4444, #dc2626); }
+   .status-unknown { background: linear-gradient(135deg, #6b7280, #4b5563); }
   </style>
 </head>
-<body class="gradient-bg min-h-screen text-slate-100">
-  <div id="app">
-    <!-- Login Screen -->
-    <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
-      <div class="w-full max-w-md">
-        <div class="text-center mb-8">
-          <div class="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl mb-4">
-            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-          </div>
-          <h1 class="text-3xl font-bold mb-2">PowerCheckNG</h1>
-          <p class="text-slate-400">Real-time power tracking for Nigeria</p>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <script>
+    const AI_WORKER_URL = 'https://powercheckai.temitopeadam9.workers.dev';
+    const ADMIN_KEY = 'powercheck-admin-2026';
+    const SW_STATES = { 'lagos': 'Lagos', 'oyo': 'Oyo', 'ogun': 'Ogun', 'osun': 'Osun', 'ondo': 'Ondo', 'ekiti': 'Ekiti' };
+  </script>
+
+  <header class="border-b border-slate-800 bg-slate-900/70 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-lg flex items-center justify-center">
+          <svg class="w-5 h-5 text-slate-900" fill="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
         </div>
-        <div class="glass rounded-2xl p-6 shadow-2xl">
-          <button onclick="handleGoogleSignIn()" class="w-full py-3 bg-white text-gray-800 rounded-lg font-medium mb-4 flex items-center justify-center gap-2 hover:bg-gray-100">
-            <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-            Continue with Google
-          </button>
-          <div class="relative mb-4"><div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-600"></div></div><div class="relative flex justify-center text-sm"><span class="px-2 bg-slate-800 text-slate-400">or</span></div></div>
-          <div class="space-y-4">
-            <div><input type="email" id="email" class="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg outline-none" placeholder="Email"></div>
-            <div><input type="password" id="password" class="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg outline-none" placeholder="Password"></div>
-            <button onclick="handleEmailAuth()" class="w-full py-3 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium">Sign In / Sign Up</button>
+        <div>
+          <h1 class="text-lg font-bold">PowerCheckNG</h1>
+          <p class="text-xs text-slate-400">Southwest Energy Intelligence</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-4">
+        <div class="flex items-center gap-2 text-sm">
+          <span class="pulse-dot w-2 h-2 bg-green-500 rounded-full"></span>
+          <span class="text-slate-300" id="systemStatus">Live</span>
+        </div>
+        <button onclick="toggleMonitor()" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700">Monitor</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6">
+    <section class="mb-6">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold text-slate-300">Live Grid Status - Southwest Nigeria</h2>
+        <button onclick="refreshAllStatus()" class="text-xs bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded-lg">Refresh</button>
+      </div>
+      <div id="stateGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+    </section>
+
+    <div class="grid lg:grid-cols-3 gap-6">
+      <div class="lg:col-span-2">
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+          <div class="bg-gradient-to-r from-purple-600 to-blue-600 p-5">
+            <h2 class="text-lg font-bold mb-1">AI Energy Advisor</h2>
+            <p class="text-sm text-purple-100">Real-time outage data for Lagos, Oyo, Ogun, Osun, Ondo, Ekiti</p>
           </div>
+
+          <div id="chatMessages" class="h-96 overflow-y-auto p-5 space-y-3 bg-slate-950/50">
+            <div class="chat-bubble flex gap-3">
+              <div class="w-8 h-8 bg-purple-500/20 rounded-full flex items-center justify-center flex-shrink-0">
+                <svg class="w-4 h-4 text-purple-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+              </div>
+              <div class="bg-slate-800 rounded-2xl rounded-tl-none p-3 max-w-[85%]">
+                <p class="text-sm">I monitor all 6 Southwest states using device heartbeats, social media, and DisCo notices. Select your location below and ask me anything.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-800 p-4 bg-slate-900 space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <select id="stateSelect" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500">
+                <option value="">Select State</option>
+                <option value="lagos">Lagos</option>
+                <option value="oyo">Oyo</option>
+                <option value="ogun">Ogun</option>
+                <option value="osun">Osun</option>
+                <option value="ondo">Ondo</option>
+                <option value="ekiti">Ekiti</option>
+              </select>
+              <input id="areaInput" type="text" placeholder="Area e.g. Ikeja, Bodija" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500">
+            </div>
+            <div class="flex gap-2">
+              <input id="chatInput" type="text" placeholder="Ask about power in your area..." class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" onkeypress="if(event.key==='Enter') sendChat()">
+              <button onclick="sendChat()" class="bg-purple-600 hover:bg-purple-700 px-5 py-3 rounded-xl font-medium text-sm">Send</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+          <button onclick="quickAsk('Is there light right now?')" class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-left hover:border-purple-500 transition-colors">
+            <div class="text-xs font-medium">Check Status</div>
+            <div class="text-2xs text-slate-400 mt-0.5">Live outage check</div>
+          </button>
+          <button onclick="quickAsk('Will NEPA take light tonight?')" class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-left hover:border-purple-500 transition-colors">
+            <div class="text-xs font-medium">Predict Outage</div>
+            <div class="text-2xs text-slate-400 mt-0.5">Tonight's risk</div>
+          </button>
+          <button onclick="quickAsk('Best inverter for 3 bedroom under ₦300k')" class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-left hover:border-purple-500 transition-colors">
+            <div class="text-xs font-medium">Size Inverter</div>
+            <div class="text-2xs text-slate-400 mt-0.5">Get recommendations</div>
+          </button>
+          <button onclick="reportOutage()" class="bg-red-900/30 border border-red-800 rounded-xl p-3 text-left hover:border-red-600 transition-colors">
+            <div class="text-xs font-medium text-red-300">Report No Light</div>
+            <div class="text-2xs text-red-400/70 mt-0.5">Help community</div>
+          </button>
+        </section>
+      </div>
+
+      <div class="space-y-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 class="text-sm font-semibold mb-3 text-slate-300">Network Stats</h3>
+          <div class="space-y-3">
+            <div class="flex justify-between items-center"><span class="text-xs text-slate-400">Areas Monitored</span><span class="text-lg font-bold" id="totalAreas">0</span></div>
+            <div class="flex justify-between items-center"><span class="text-xs text-slate-400">Currently ON</span><span class="text-lg font-bold text-green-400" id="areasOn">0</span></div>
+            <div class="flex justify-between items-center"><span class="text-xs text-slate-400">Currently OFF</span><span class="text-lg font-bold text-red-400" id="areasOff">0</span></div>
+            <div class="flex justify-between items-center"><span class="text-xs text-slate-400">Avg Response</span><span class="text-lg font-bold" id="avgLatency">0ms</span></div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 class="text-sm font-semibold mb-3 text-slate-300">Recent Area Updates</h3>
+          <div id="areaList" class="space-y-2 max-h-80 overflow-y-auto"><p class="text-xs text-slate-500">Loading...</p></div>
         </div>
       </div>
     </div>
+  </main>
 
-    <!-- Main Dashboard -->
-    <div id="dashboard" class="hidden min-h-screen p-4">
-      <div class="max-w-4xl mx-auto">
-        <!-- Header -->
-        <div class="glass rounded-2xl p-4 mb-4 flex justify-between items-center">
-          <div>
-            <h1 class="text-xl font-bold" id="greeting">Good evening 👋</h1>
-            <p class="text-xs text-slate-400" id="userEmail"></p>
-          </div>
-          <button onclick="logout()" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 rounded-lg text-sm">Logout</button>
-        </div>
-
-        <!-- Area Selector -->
-        <div class="glass rounded-2xl p-4 mb-4">
-          <label class="text-sm text-slate-300 mb-2 block">Your Area</label>
-          <select id="areaSelect" onchange="changeArea()" class="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg outline-none">
-            <option value="IBADAN-BODIJA">Ibadan - Bodija</option>
-            <option value="IBADAN-DUGbe">Ibadan - Dugbe</option>
-            <option value="LAGOS-IKEJA">Lagos - Ikeja</option>
-            <option value="LAGOS-YABA">Lagos - Yaba</option>
-            <option value="ABUJA-WUSE">Abuja - Wuse</option>
-            <option value="PH-RUMUOLA">Port Harcourt - Rumuola</option>
-          </select>
-        </div>
-
-        <!-- Power Status -->
-        <div class="glass rounded-2xl p-6 mb-4 text-center">
-          <div id="powerStatus" class="mb-4">
-            <div class="text-6xl mb-2">⚡</div>
-            <h2 class="text-2xl font-bold" id="statusText">Loading...</h2>
-            <p class="text-slate-400 text-sm" id="lastUpdate">Checking...</p>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <button onclick="reportPower(false)" class="py-4 bg-red-600 hover:bg-red-700 rounded-xl font-bold">NO LIGHT ❌</button>
-            <button onclick="reportPower(true)" class="py-4 bg-green-600 hover:bg-green-700 rounded-xl font-bold">LIGHT IS BACK ✅</button>
+  <div id="adminMonitor" class="fixed inset-0 bg-black/90 backdrop-blur z-50 hidden">
+    <div class="h-full flex flex-col p-4">
+      <div class="bg-slate-900 border border-slate-700 rounded-xl flex-1 flex flex-col overflow-hidden">
+        <div class="bg-slate-800 p-4 flex items-center justify-between border-b border-slate-700">
+          <h3 class="font-bold">Ingestion Monitor - All Pipelines</h3>
+          <div class="flex gap-2">
+            <button onclick="runAllPipelines()" class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded-lg text-sm">Run Pipelines</button>
+            <button onclick="runConsensus()" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-sm">Run Consensus</button>
+            <button onclick="refreshLogs()" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg text-sm">Refresh</button>
+            <button onclick="toggleMonitor()" class="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg text-sm">Close</button>
           </div>
         </div>
-
-        <!-- Live Map -->
-        <div class="glass rounded-2xl p-4 mb-4">
-          <h3 class="font-bold mb-3">Live Map</h3>
-          <div id="map"></div>
-        </div>
-
-        <!-- Live Feed -->
-        <div class="glass rounded-2xl p-4">
-          <h3 class="font-bold mb-3">Recent Reports in <span id="feedArea">Ibadan - Bodija</span></h3>
-          <div id="liveFeed" class="space-y-2 max-h-60 overflow-y-auto"></div>
-        </div>
+        <div class="flex-1 overflow-auto p-4"><div id="logsContainer" class="space-y-2 text-xs font-mono"><p class="text-slate-400">Loading...</p></div></div>
+        <div class="bg-slate-800 p-3 border-t border-slate-700 text-xs text-slate-400"><span id="logStats">Total: 0 | Avg Latency: 0ms | Errors: 0</span></div>
       </div>
     </div>
   </div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-    import { getDatabase, ref, push, onValue, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
-
-    // YOUR FIREBASE CONFIG - ALREADY UPDATED WITH YOUR KEYS
-    const firebaseConfig = {
-      apiKey: "AIzaSyCYYpa1dQT4sO0D_u8Qxp93tbas6H-hVLA",
-      authDomain: "powercheckng-c7b78.firebaseapp.com",
-      projectId: "powercheckng-c7b78",
-      storageBucket: "powercheckng-c7b78.firebasestorage.app",
-      messagingSenderId: "171101391352",
-      appId: "1:171101391352:web:e5f5f99b511bb36e152e0d",
-      measurementId: "G-H1NS322FKT",
-      databaseURL: "https://powercheckng-c7b78-default-rtdb.firebaseio.com"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getDatabase(app);
-    const googleProvider = new GoogleAuthProvider();
-    
-    let currentUser = null;
-    let currentArea = 'IBADAN-BODIJA';
-    let map, markers = [];
-
-    const areaCoords = {
-      'IBADAN-BODIJA': [7.434, 3.917], 'IBADAN-DUGbe': [7.386, 3.881],
-      'LAGOS-IKEJA': [6.596, 3.342], 'LAGOS-YABA': [6.509, 3.370],
-      'ABUJA-WUSE': [9.083, 7.483], 'PH-RUMUOLA': [4.827, 7.008]
-    };
-
-    async function handleEmailAuth() {
-      const email = document.getElementById('email').value;
-      const password = document.getElementById('password').value;
-      if (!email ||!password) return alert('Enter email and password');
-      try { await signInWithEmailAndPassword(auth, email, password); } 
-      catch (e) { 
-        if (e.code === 'auth/user-not-found') { await createUserWithEmailAndPassword(auth, email, password); } 
-        else { alert(e.message); } 
-      }
-    }
-    async function handleGoogleSignIn() { try { await signInWithPopup(auth, googleProvider); } catch (e) { alert(e.message); } }
-    function logout() { signOut(auth); }
-
-    function changeArea() {
-      currentArea = document.getElementById('areaSelect').value;
-      document.getElementById('feedArea').textContent = currentArea.replace('-', ' - ');
-      initMap(); listenToReports();
-    }
-
-    async function reportPower(hasPower) {
-      if (!currentUser) return;
-      const report = { area: currentArea, hasPower, userId: currentUser.uid, userName: currentUser.displayName || currentUser.email.split('@')[0], timestamp: serverTimestamp() };
-      await push(ref(db, `reports/${currentArea}`), report);
-      await set(ref(db, `status/${currentArea}`), { hasPower, timestamp: serverTimestamp() });
-    }
-
-    function initMap() {
-      if (map) map.remove();
-      map = L.map('map').setView(areaCoords[currentArea], 13);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
-    }
-
-    function listenToReports() {
-      onValue(ref(db, `reports/${currentArea}`), (snapshot) => {
-        const feed = document.getElementById('liveFeed'); feed.innerHTML = '';
-        markers.forEach(m => map.removeLayer(m)); markers = [];
-        const reports = []; snapshot.forEach(child => reports.unshift({id: child.key,...child.val()}));
-        reports.slice(0, 10).forEach(r => {
-          const time = r.timestamp? new Date(r.timestamp).toLocaleTimeString() : 'now';
-          feed.innerHTML += `<div class="bg-slate-700/50 p-2 rounded-lg text-sm flex justify-between"><span>${r.hasPower? '✅' : '❌'} ${r.userName}</span><span class="text-slate-400">${time}</span></div>`;
-          const coord = areaCoords[currentArea];
-          const marker = L.circleMarker([coord[0] + (Math.random()-0.5)*0.01, coord[1] + (Math.random()-0.5)*0.01], { radius: 8, color: r.hasPower? '#10b981' : '#ef4444', fillOpacity: 0.7 }).addTo(map);
-          markers.push(marker);
-        });
-      });
-      onValue(ref(db, `status/${currentArea}`), (snapshot) => {
-        const data = snapshot.val();
-        if (data) {
-          document.getElementById('statusText').textContent = data.hasPower? 'LIGHT IS ON' : 'NO LIGHT';
-          document.getElementById('statusText').className = data.hasPower? 'text-2xl font-bold text-green-400' : 'text-2xl font-bold text-red-400';
-          document.getElementById('powerStatus').querySelector('.text-6xl').textContent = data.hasPower? '💡' : '🌙';
-          document.getElementById('lastUpdate').textContent = 'Updated: ' + new Date(data.timestamp).toLocaleString();
-        }
-      });
-    }
-
-    onAuthStateChanged(auth, (user) => {
-      if (user) {
-        currentUser = user;
-        document.getElementById('loginScreen').classList.add('hidden');
-        document.getElementById('dashboard').classList.remove('hidden');
-        const hour = new Date().getHours();
-        const timeOfDay = hour < 12? 'morning' : hour < 17? 'afternoon' : 'evening';
-        const name = user.displayName || user.email?.split('@')[0] || 'User';
-        document.getElementById('greeting').textContent = `Good ${timeOfDay}, ${name} 👋`;
-        document.getElementById('userEmail').textContent = user.email;
-        initMap(); listenToReports();
-      } else {
-        currentUser = null;
-        document.getElementById('loginScreen').classList.remove('hidden');
-        document.getElementById('dashboard').classList.add('hidden');
-      }
+  <script>
+    let currentStateData = {};
+    document.addEventListener('DOMContentLoaded', () => {
+      loadStateGrid();
+      refreshAllStatus();
+      setInterval(refreshAllStatus, 30000);
     });
 
-    window.handleEmailAuth = handleEmailAuth; window.handleGoogleSignIn = handleGoogleSignIn;
-    window.logout = logout; window.changeArea = changeArea; window.reportPower = reportPower;
+    function toggleMonitor() {
+      const m = document.getElementById('adminMonitor');
+      m.classList.toggle('hidden');
+      if (!m.classList.contains('hidden')) refreshLogs();
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key === 'M') { e.preventDefault(); toggleMonitor(); }
+    });
+
+    function loadStateGrid() {
+      const grid = document.getElementById('stateGrid');
+      grid.innerHTML = Object.entries(SW_STATES).map(([key, name]) => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-medium">${name}</span>
+            <span id="status-${key}" class="w-2 h-2 bg-gray-500 rounded-full"></span>
+          </div>
+          <div class="text-2xl font-bold" id="count-${key}">-</div>
+          <p class="text-2xs text-slate-500 mt-1" id="detail-${key}">No data</p>
+        </div>`).join('');
+    }
+
+    async function refreshAllStatus() {
+      try {
+        const res = await fetch(`${AI_WORKER_URL}/status/all`, { headers: { 'X-Admin-Key': ADMIN_KEY } });
+        if (!res.ok) return;
+        const data = await res.json();
+        currentStateData = data;
+        updateUI(data);
+      } catch (err) { console.error(err); }
+    }
+
+    function updateUI(data) {
+      let totalOn = 0, totalOff = 0, totalAreas = 0;
+      Object.entries(data).forEach(([state, info]) => {
+        const statusDot = document.getElementById(`status-${state}`);
+        const countEl = document.getElementById(`count-${state}`);
+        const detailEl = document.getElementById(`detail-${state}`);
+        if (!statusDot) return;
+        
+        if (info.status === 'ON') {
+          statusDot.className = 'w-2 h-2 bg-green-500 rounded-full';
+          countEl.textContent = info.areasOn || 1;
+          countEl.className = 'text-2xl font-bold text-green-400';
+          detailEl.textContent = `${info.mainArea || 'Multiple'} ON`;
+          totalOn += info.areasOn || 1;
+        } else if (info.status === 'OFF') {
+          statusDot.className = 'w-2 h-2 bg-red-500 rounded-full';
+          countEl.textContent = info.areasOff || 1;
+          countEl.className = 'text-2xl font-bold text-red-400';
+          detailEl.textContent = `${info.mainArea || 'Multiple'} OFF`;
+          totalOff += info.areasOff || 1;
+        } else {
+          statusDot.className = 'w-2 h-2 bg-gray-500 rounded-full';
+          countEl.textContent = '0';
+          countEl.className = 'text-2xl font-bold text-slate-500';
+          detailEl.textContent = 'No data';
+        }
+        totalAreas += (info.areasOn || 0) + (info.areasOff || 0);
+      });
+      document.getElementById('totalAreas').textContent = totalAreas;
+      document.getElementById('areasOn').textContent = totalOn;
+      document.getElementById('areasOff').textContent = totalOff;
+      updateAreaList(data);
+    }
+
+    function updateAreaList(data) {
+      const list = document.getElementById('areaList');
+      const areas = [];
+      Object.entries(data).forEach(([state, info]) => {
+        if (info.areas) info.areas.forEach(a => areas.push({...a, state }));
+      });
+      list.innerHTML = areas.slice(0, 10).map(a => `
+        <div class="flex items-center justify-between p-2 bg-slate-800 rounded-lg">
+          <span class="text-xs">${a.name}, ${SW_STATES[a.state]}</span>
+          <span class="text-2xs px-2 py-0.5 rounded ${a.status === 'ON'? 'status-on' : a.status === 'OFF'? 'status-off' : 'status-unknown'}">${a.status}</span>
+        </div>`).join('') || '<p class="text-xs text-slate-500">No data</p>';
+    }
+
+    function quickAsk(prompt) { document.getElementById('chatInput').value = prompt; sendChat(); }
+
+    function reportOutage() {
+      const state = document.getElementById('stateSelect').value;
+      const area = document.getElementById('areaInput').value;
+      if (!state ||!area) { alert('Select state and enter area first'); return; }
+      document.getElementById('chatInput').value = `No light in ${area}, ${SW_STATES[state]}`;
+      sendChat();
+    }
+
+    async function sendChat() {
+      const input = document.getElementById('chatInput');
+      const msg = input.value.trim();
+      if (!msg) return;
+      const state = document.getElementById('stateSelect').value;
+      const area = document.getElementById('areaInput').value.trim();
+      const userLocation = { state, lga: '', area: area.toLowerCase().replace(/\s+/g, '-') };
+      const chatBox = document.getElementById('chatMessages');
+      
+      chatBox.innerHTML += `
+        <div class="chat-bubble flex gap-3 justify-end">
+          <div class="bg-blue-600 rounded-2xl rounded-tr-none p-3 max-w-[85%]">
+            <p class="text-sm">${escapeHtml(msg)}</p>
+            ${state? `<p class="text-2xs text-blue-200 mt-1">${area}, ${SW_STATES[state]}</p>` : ''}
+          </div>
+        </div>`;
+      input.value = '';
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      const typingId = 'typing-' + Date.now();
+      chatBox.innerHTML += `
+        <div id="${typingId}" class="chat-bubble flex gap-3">
+          <div class="w-8 h-8 bg-purple-500/20 rounded-full flex items-center justify-center flex-shrink-0">
+            <div class="w-2 h-2 bg-purple-400 rounded-full animate-pulse"></div>
+          </div>
+          <div class="bg-slate-800 rounded-2xl rounded-tl-none p-3"><p class="text-sm text-slate-400">Checking grid data...</p></div>
+        </div>`;
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      try {
+        const res = await fetch(AI_WORKER_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: msg, context: 'Web dashboard', userState: userLocation.state, userLGA: userLocation.lga, userArea: userLocation.area })
+        });
+        if (!res.ok) throw new Error(`Worker ${res.status}`);
+        const data = await res.json();
+        document.getElementById(typingId)?.remove();
+        if (data.error) throw new Error(data.error);
+
+        chatBox.innerHTML += `
+          <div class="chat-bubble flex gap-3">
+            <div class="w-8 h-8 bg-purple-500/20 rounded-full flex items-center justify-center flex-shrink-0">
+              <svg class="w-4 h-4 text-purple-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+            </div>
+            <div class="bg-slate-800 rounded-2xl rounded-tl-none p-3 max-w-[85%]">
+              <p class="text-sm whitespace-pre-wrap">${escapeHtml(data.reply)}</p>
+              ${data.dataSource? `<p class="text-2xs text-slate-500 mt-2 border-t border-slate-700 pt-2">Source: ${escapeHtml(data.dataSource)}</p>` : ''}
+            </div>
+          </div>`;
+        chatBox.scrollTop = chatBox.scrollHeight;
+      } catch (err) {
+        document.getElementById(typingId)?.remove();
+        chatBox.innerHTML += `
+          <div class="chat-bubble flex gap-3">
+            <div class="w-8 h-8 bg-red-500/20 rounded-full flex items-center justify-center flex-shrink-0">
+              <svg class="w-4 h-4 text-red-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+            </div>
+            <div class="bg-red-900/30 border border-red-800 rounded-2xl rounded-tl-none p-3 max-w-[85%]">
+              <p class="text-sm text-red-300">Error: ${escapeHtml(err.message)}</p>
+            </div>
+          </div>`;
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+    }
+
+    async function refreshLogs() {
+      const container = document.getElementById('logsContainer');
+      container.innerHTML = '<p class="text-slate-400">Fetching...</p>';
+      try {
+        const res = await fetch(`${AI_WORKER_URL}/logs`, { headers: { 'X-Admin-Key': ADMIN_KEY } });
+        if (!res.ok) throw new Error('Unauthorized');
+        const logs = await res.json();
+        if (logs.length === 0) { container.innerHTML = '<p class="text-slate-400">No requests yet.</p>'; return; }
+        const total = logs.length;
+        const errors = logs.filter(l => l.status === 'error').length;
+        const avgLatency = Math.round(logs.reduce((sum, l) => sum + l.latency_ms, 0) / total);
+        document.getElementById('logStats').textContent = `Total: ${total} | Avg: ${avgLatency}ms | Errors: ${errors}`;
+        document.getElementById('avgLatency').textContent = avgLatency + 'ms';
+        container.innerHTML = logs.slice(0, 50).map(log => `
+          <div class="bg-slate-800 border border-slate-700 rounded p-3 ${log.status === 'error'? 'border-red-500/50' : ''}">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-slate-500">${new Date(log.timestamp).toLocaleTimeString()}</span>
+              <div class="flex gap-2 text-2xs">
+                <span class="px-2 py-0.5 rounded ${log.status === 'success'? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}">${log.status}</span>
+                <span class="text-slate-400">${log.latency_ms}ms</span>
+                <span class="text-slate-400">${log.area || 'unknown'}</span>
+              </div>
+            </div>
+            <div class="text-blue-300 mb-1"><strong>Q:</strong> ${escapeHtml(log.userMsg)}</div>
+            <div class="text-purple-300"><strong>A:</strong> ${escapeHtml(log.aiReply)}${log.aiReply.length >= 200? '...' : ''}</div>
+            ${log.error? `<div class="text-red-400 mt-1">Error: ${escapeHtml(log.error)}</div>` : ''}
+          </div>`).join('');
+      } catch (err) {
+        container.innerHTML = `<p class="text-red-400">Failed: ${escapeHtml(err.message)}</p>`;
+      }
+    }
+
+    async function runAllPipelines() {
+      alert('Triggering W5, W3, W2, W1 for all 6 states... Check Worker logs.');
+      await fetch(`${AI_WORKER_URL}/run-pipelines`, { method: 'POST', headers: { 'X-Admin-Key': ADMIN_KEY } });
+      setTimeout(refreshAllStatus, 2000);
+    }
+
+    async function runConsensus() {
+      alert('Running consensus engine across all Southwest states...');
+      await fetch(`${AI_WORKER_URL}/run-consensus`, { method: 'POST', headers: { 'X-Admin-Key': ADMIN_KEY } });
+      setTimeout(refreshAllStatus, 2000);
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
   </script>
 </body>
 </html>
