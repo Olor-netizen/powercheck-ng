@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PowerCheckNG - Live Power Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+ .gradient-bg { background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%); }
+ .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(148, 163, 184, 0.1); }
+    #map { height: 300px; border-radius: 12px; }
+ .pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity:.5; } }
+  </style>
+</head>
+<body class="gradient-bg min-h-screen text-slate-100">
+  <div id="app">
+    <!-- Login Screen -->
+    <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+      <div class="w-full max-w-md">
+        <div class="text-center mb-8">
+          <div class="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl mb-4">
+            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+          </div>
+          <h1 class="text-3xl font-bold mb-2">PowerCheckNG</h1>
+          <p class="text-slate-400">Real-time power tracking for Nigeria</p>
+        </div>
+        <div class="glass rounded-2xl p-6 shadow-2xl">
+          <button onclick="handleGoogleSignIn()" class="w-full py-3 bg-white text-gray-800 rounded-lg font-medium mb-4 flex items-center justify-center gap-2 hover:bg-gray-100">
+            <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+            Continue with Google
+          </button>
+          <div class="relative mb-4"><div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-600"></div></div><div class="relative flex justify-center text-sm"><span class="px-2 bg-slate-800 text-slate-400">or</span></div></div>
+          <div class="space-y-4">
+            <div><input type="email" id="email" class="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg outline-none" placeholder="Email"></div>
+            <div><input type="password" id="password" class="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg outline-none" placeholder="Password"></div>
+            <button onclick="handleEmailAuth()" class="w-full py-3 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium">Sign In / Sign Up</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="dashboard" class="hidden min-h-screen p-4">
+      <div class="max-w-4xl mx-auto">
+        <!-- Header -->
+        <div class="glass rounded-2xl p-4 mb-4 flex justify-between items-center">
+          <div>
+            <h1 class="text-xl font-bold" id="greeting">Good evening 👋</h1>
+            <p class="text-xs text-slate-400" id="userEmail"></p>
+          </div>
+          <button onclick="logout()" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 rounded-lg text-sm">Logout</button>
+        </div>
+
+        <!-- Area Selector -->
+        <div class="glass rounded-2xl p-4 mb-4">
+          <label class="text-sm text-slate-300 mb-2 block">Your Area</label>
+          <select id="areaSelect" onchange="changeArea()" class="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg outline-none">
+            <option value="IBADAN-BODIJA">Ibadan - Bodija</option>
+            <option value="IBADAN-DUGbe">Ibadan - Dugbe</option>
+            <option value="LAGOS-IKEJA">Lagos - Ikeja</option>
+            <option value="LAGOS-YABA">Lagos - Yaba</option>
+            <option value="ABUJA-WUSE">Abuja - Wuse</option>
+            <option value="PH-RUMUOLA">Port Harcourt - Rumuola</option>
+          </select>
+        </div>
+
+        <!-- Power Status -->
+        <div class="glass rounded-2xl p-6 mb-4 text-center">
+          <div id="powerStatus" class="mb-4">
+            <div class="text-6xl mb-2">⚡</div>
+            <h2 class="text-2xl font-bold" id="statusText">Loading...</h2>
+            <p class="text-slate-400 text-sm" id="lastUpdate">Checking...</p>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="reportPower(false)" class="py-4 bg-red-600 hover:bg-red-700 rounded-xl font-bold">NO LIGHT ❌</button>
+            <button onclick="reportPower(true)" class="py-4 bg-green-600 hover:bg-green-700 rounded-xl font-bold">LIGHT IS BACK ✅</button>
+          </div>
+        </div>
+
+        <!-- Live Map -->
+        <div class="glass rounded-2xl p-4 mb-4">
+          <h3 class="font-bold mb-3">Live Map</h3>
+          <div id="map"></div>
+        </div>
+
+        <!-- Live Feed -->
+        <div class="glass rounded-2xl p-4">
+          <h3 class="font-bold mb-3">Recent Reports in <span id="feedArea">Ibadan - Bodija</span></h3>
+          <div id="liveFeed" class="space-y-2 max-h-60 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getDatabase, ref, push, onValue, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    // YOUR FIREBASE CONFIG - ALREADY UPDATED WITH YOUR KEYS
+    const firebaseConfig = {
+      apiKey: "AIzaSyCYYpa1dQT4sO0D_u8Qxp93tbas6H-hVLA",
+      authDomain: "powercheckng-c7b78.firebaseapp.com",
+      projectId: "powercheckng-c7b78",
+      storageBucket: "powercheckng-c7b78.firebasestorage.app",
+      messagingSenderId: "171101391352",
+      appId: "1:171101391352:web:e5f5f99b511bb36e152e0d",
+      measurementId: "G-H1NS322FKT",
+      databaseURL: "https://powercheckng-c7b78-default-rtdb.firebaseio.com"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+    const googleProvider = new GoogleAuthProvider();
+    
+    let currentUser = null;
+    let currentArea = 'IBADAN-BODIJA';
+    let map, markers = [];
+
+    const areaCoords = {
+      'IBADAN-BODIJA': [7.434, 3.917], 'IBADAN-DUGbe': [7.386, 3.881],
+      'LAGOS-IKEJA': [6.596, 3.342], 'LAGOS-YABA': [6.509, 3.370],
+      'ABUJA-WUSE': [9.083, 7.483], 'PH-RUMUOLA': [4.827, 7.008]
+    };
+
+    async function handleEmailAuth() {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      if (!email ||!password) return alert('Enter email and password');
+      try { await signInWithEmailAndPassword(auth, email, password); } 
+      catch (e) { 
+        if (e.code === 'auth/user-not-found') { await createUserWithEmailAndPassword(auth, email, password); } 
+        else { alert(e.message); } 
+      }
+    }
+    async function handleGoogleSignIn() { try { await signInWithPopup(auth, googleProvider); } catch (e) { alert(e.message); } }
+    function logout() { signOut(auth); }
+
+    function changeArea() {
+      currentArea = document.getElementById('areaSelect').value;
+      document.getElementById('feedArea').textContent = currentArea.replace('-', ' - ');
+      initMap(); listenToReports();
+    }
+
+    async function reportPower(hasPower) {
+      if (!currentUser) return;
+      const report = { area: currentArea, hasPower, userId: currentUser.uid, userName: currentUser.displayName || currentUser.email.split('@')[0], timestamp: serverTimestamp() };
+      await push(ref(db, `reports/${currentArea}`), report);
+      await set(ref(db, `status/${currentArea}`), { hasPower, timestamp: serverTimestamp() });
+    }
+
+    function initMap() {
+      if (map) map.remove();
+      map = L.map('map').setView(areaCoords[currentArea], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    }
+
+    function listenToReports() {
+      onValue(ref(db, `reports/${currentArea}`), (snapshot) => {
+        const feed = document.getElementById('liveFeed'); feed.innerHTML = '';
+        markers.forEach(m => map.removeLayer(m)); markers = [];
+        const reports = []; snapshot.forEach(child => reports.unshift({id: child.key,...child.val()}));
+        reports.slice(0, 10).forEach(r => {
+          const time = r.timestamp? new Date(r.timestamp).toLocaleTimeString() : 'now';
+          feed.innerHTML += `<div class="bg-slate-700/50 p-2 rounded-lg text-sm flex justify-between"><span>${r.hasPower? '✅' : '❌'} ${r.userName}</span><span class="text-slate-400">${time}</span></div>`;
+          const coord = areaCoords[currentArea];
+          const marker = L.circleMarker([coord[0] + (Math.random()-0.5)*0.01, coord[1] + (Math.random()-0.5)*0.01], { radius: 8, color: r.hasPower? '#10b981' : '#ef4444', fillOpacity: 0.7 }).addTo(map);
+          markers.push(marker);
+        });
+      });
+      onValue(ref(db, `status/${currentArea}`), (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+          document.getElementById('statusText').textContent = data.hasPower? 'LIGHT IS ON' : 'NO LIGHT';
+          document.getElementById('statusText').className = data.hasPower? 'text-2xl font-bold text-green-400' : 'text-2xl font-bold text-red-400';
+          document.getElementById('powerStatus').querySelector('.text-6xl').textContent = data.hasPower? '💡' : '🌙';
+          document.getElementById('lastUpdate').textContent = 'Updated: ' + new Date(data.timestamp).toLocaleString();
+        }
+      });
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        currentUser = user;
+        document.getElementById('loginScreen').classList.add('hidden');
+        document.getElementById('dashboard').classList.remove('hidden');
+        const hour = new Date().getHours();
+        const timeOfDay = hour < 12? 'morning' : hour < 17? 'afternoon' : 'evening';
+        const name = user.displayName || user.email?.split('@')[0] || 'User';
+        document.getElementById('greeting').textContent = `Good ${timeOfDay}, ${name} 👋`;
+        document.getElementById('userEmail').textContent = user.email;
+        initMap(); listenToReports();
+      } else {
+        currentUser = null;
+        document.getElementById('loginScreen').classList.remove('hidden');
+        document.getElementById('dashboard').classList.add('hidden');
+      }
+    });
+
+    window.handleEmailAuth = handleEmailAuth; window.handleGoogleSignIn = handleGoogleSignIn;
+    window.logout = logout; window.changeArea = changeArea; window.reportPower = reportPower;
+  </script>
+</body>
+</html>
